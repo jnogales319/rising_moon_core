@@ -52,12 +52,12 @@ npx playwright test e2e/home.spec.ts                     # one Playwright file (
 For each work item (a GitHub issue, a bug, etc.), follow this sequence:
 
 1. Check out a new branch for the work item off `master` (naming convention: `feature/<slug>-issue-<n>` or `fix/<slug>-issue-<n>`, matching existing branch history).
-2. Draft a plan — noting whether the change affects this file's "Current state" paragraph or any other part of CLAUDE.md, even if the answer is "no changes needed" — and get it approved before writing code:
-   a. Following TDD, write the tests first and present them for approval before implementing.
-   b. Implement the change and present it for approval.
-   c. Run `/code-review` and present the findings.
-   d. Prompt the user to run `/clear`, then propose a commit structure.
-3. When proposing a commit structure, keep each commit's tests together with the source changes they test — never split a change from its own test coverage across commits.
+2. Draft a plan — noting whether the change affects this file's "Current state" paragraph or any other part of CLAUDE.md, even if the answer is "no changes needed" — and get it approved before writing code. Planning stays in the main session (it's a conversation with the user, and the main session needs the plan's context to judge later phases), but for broad codebase searches while planning, use the built-in `Explore` agent rather than reading files directly. The main session then orchestrates the rest through the project subagents in `.claude/agents/`, so each phase runs in a fresh context and no manual `/clear` is needed. Every approval gate stays in the main session: subagents can't pause for approval, so each one does its phase, reports back, and the main session presents the result and waits for the user.
+   a. **Tests (`test-writer` agent):** pass it the approved plan. It writes failing tests only (TDD red) and reports them. Present the tests for approval; for revisions, continue the same agent via SendMessage.
+   b. **Implementation (`implementer` agent):** pass it the approved plan and the approved test files. It implements until the full suite, lint, and format checks pass, without editing the approved tests. Present the change for approval.
+   c. **Review:** run `/code-review` from the main session and present the findings. Route any approved fixes back to the `implementer` agent.
+   d. **Commits (`commit-organizer` agent):** have it propose a commit structure and present that for approval. Once approved, continue the same agent via SendMessage to create the commits (pass it the commit attribution trailer).
+3. Commit structure rule (enforced by `commit-organizer`): keep each commit's tests together with the source changes they test — never split a change from its own test coverage across commits.
 4. Before opening a pull request (e.g. via `gh pr create`), audit CLAUDE.md against the diff being introduced — and, where practical, against the current state of the codebase generally. If CLAUDE.md is stale or inaccurate relative to the change, stop and tell the user the specific updates needed instead of opening the PR; proceed only once CLAUDE.md is updated or the user explicitly says to open the PR without updating it.
 
 ## Architecture
